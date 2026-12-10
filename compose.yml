@@ -1,0 +1,15 @@
+services:
+  bc-dashboard:
+    build: .
+    container_name: bc-dashboard
+    restart: unless-stopped
+    init: true            # so "docker compose stop" shuts the server down promptly
+    ports:
+      # Localhost only. Tailscale (tailscale serve) is what exposes it to your tailnet.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+    environment:
+      - TZ=America/Toronto
+      # If a card in config.toml uses pin_env, pass that variable through here, e.g.:
+      # - BC_PIN_TORONTO_ME=${BC_PIN_TORONTO_ME}

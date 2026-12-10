@@ -1,0 +1,25 @@
+# Copy to config.toml, fill it in, then lock it down:  chmod 600 config.toml
+# Never commit or share config.toml: it holds your PINs.
+
+due_soon_days = 3
+timezone = "America/Toronto"
+
+# Refresh when you open the page if the data is older than this many minutes:
+stale_minutes = 180
+# Background refresh even if nobody opens the page (a backstop), in minutes:
+refresh_minutes = 720
+
+[[cards]]
+label = "Vaughan - me"            # any name you like; shown on the dashboard
+library = "vaughanpl"             # the part before .bibliocommons.com
+name = "your-username-or-card-number"
+pin = "0000"                      # or use pin_env below instead
+# pin_env = "BC_PIN_VAUGHAN_ME"   # read the PIN from this environment variable
+# account_id = 123456789          # optional; normally derived at login
+
+[[cards]]
+label = "Toronto - me"
+library = "tpl"                   # confirm in the address bar while logged in to Toronto's catalog
+name = "your-card-number"
+pin_env = "BC_PIN_TORONTO_ME"
+

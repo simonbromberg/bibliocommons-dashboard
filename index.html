@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library dashboard</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Library">
+<meta name="theme-color" content="#1c1917">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --line: #e7e5e4; --panel: #ffffff;
+    --warn: #fef3c7; --warn-b: #f59e0b; --bad: #fee2e2; --bad-b: #ef4444;
+    --good: #dcfce7; --good-b: #22c55e; --btn: #1c1917; --btn-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210; --fg: #f5f5f4; --muted: #a8a29e; --line: #2e2a27; --panel: #1c1917;
+      --warn: #3a2e0c; --warn-b: #b45309; --bad: #3b1414; --bad-b: #dc2626;
+      --good: #10301c; --good-b: #16a34a; --btn: #f5f5f4; --btn-fg: #1c1917;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 16px; margin: 24px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .muted { color: var(--muted); font-size: 13px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--fg); padding: 6px 12px; }
+  button.primary { background: var(--btn); color: var(--btn-fg); border-color: var(--btn); }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=search] { font: inherit; width: 100%; padding: 8px 12px; border-radius: 8px;
+                       border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  .chip { --h: 200; border-radius: 999px; padding: 3px 10px; font-size: 12px; white-space: nowrap;
+          background: hsl(var(--h) 55% 50% / .16); border: 1px solid hsl(var(--h) 55% 50% / .55); color: var(--fg); }
+  button.chip { cursor: pointer; font-size: 13px; }
+  button.chip.off { opacity: .4; background: transparent; }
+  .stat { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); min-width: 92px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat.bad { background: var(--bad); border-color: var(--bad-b); }
+  .stat.warn { background: var(--warn); border-color: var(--warn-b); }
+  .stat.good { background: var(--good); border-color: var(--good-b); }
+  .item { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+          padding: 10px 12px; margin: 6px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+  .item.bad { background: var(--bad); border-color: var(--bad-b); }
+  .item.warn { background: var(--warn); border-color: var(--warn-b); }
+  .item.good { background: var(--good); border-color: var(--good-b); }
+  .main { flex: 1 1 280px; min-width: 0; }
+  .title { font-weight: 600; overflow-wrap: anywhere; }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 3px; font-size: 13px; color: var(--muted); }
+  .when { text-align: right; font-size: 13px; min-width: 130px; }
+  .when b { display: block; font-size: 14px; }
+  #progress { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; }
+  #progress progress { display: block; width: 100%; height: 8px; margin: 6px 0; accent-color: var(--btn); }
+  .pcards { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pc { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); }
+  .pc.done { background: var(--good); border-color: var(--good-b); }
+  .pc.loading { background: var(--warn); border-color: var(--warn-b); }
+  .pc.error { background: var(--bad); border-color: var(--bad-b); }
+  .pc.queued, .pc.idle { color: var(--muted); }
+  .banner { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--warn); border: 1px solid var(--warn-b); font-size: 13px; }
+  details > summary { cursor: pointer; font-weight: 600; margin: 24px 0 8px; }
+  #toasts { position: fixed; left: 0; right: 0; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
+  .toast { pointer-events: auto; max-width: 560px; padding: 10px 14px; border-radius: 10px; background: var(--btn); color: var(--btn-fg); font-size: 14px; }
+  .toast.err { background: var(--bad-b); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Library dashboard</h1>
+      <div class="muted" id="updated">Loading…</div>
+    </div>
+    <button class="primary" id="refresh">Refresh now</button>
+  </header>
+  <div id="progress" hidden></div>
+  <div id="banner"></div>
+  <div class="row" id="chips"></div>
+  <input type="search" id="search" placeholder="Search title, author or card…" autocomplete="off">
+  <div class="row" id="summary"></div>
+  <div id="sections"></div>
+</main>
+<div id="toasts"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let data = null, query = "", onlySoon = false;
+let showDigital = false;
+try { showDigital = localStorage.getItem("showDigital") === "1"; } catch (e) {}
+const selected = new Set();
+let selectedInit = false;
+const busy = new Set();
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k === "style") n.style.cssText = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v === true) n.setAttribute(k, "");
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    if (kid.nodeType) n.append(kid);
+    else { const sp = document.createElement("span"); sp.textContent = String(kid); n.append(sp); }
+  }
+  return n;
+}
+
+const parseDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDay = (iso) => iso ? parseDay(iso).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }) : "no date";
+function rel(days) {
+  if (days == null) return "";
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "1 day overdue";
+  return days < 0 ? `${-days} days overdue` : `in ${days} days`;
+}
+const hue = (s) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+const chip = (label) => el("span", { class: "chip", style: `--h:${hue(label)}` }, label);
+
+function toast(msg, err = false, ms = 9000) {
+  const t = el("div", { class: "toast" + (err ? " err" : "") }, msg);
+  t.addEventListener("click", () => t.remove());
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+const isDigital = (x) => (x.material_type || "").toUpperCase() === "DIGITAL";
+const visible = (x) => selected.has(x.card) && (showDigital || !isDigital(x)) &&
+  (!query || `${x.title} ${(x.authors || []).join(" ")} ${x.card}`.toLowerCase().includes(query));
+
+async function load() {
+  try {
+    const r = await fetch("/api/data", { cache: "no-store" });
+    data = await r.json();
+  } catch (e) { $("#updated").textContent = "Can't reach the server"; return; }
+  if (!selectedInit) { data.cards.forEach((c) => selected.add(c.label)); selectedInit = true; }
+  renderAll();
+  if (data.refreshing && !watching) watch();
+}
+
+let watching = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// While the server is refreshing, re-poll every 1.5 s so the progress panel stays live.
+async function watch(waitForStart = false) {
+  if (watching) return;
+  watching = true;
+  try {
+    let seen = !waitForStart;
+    for (let i = 0; i < 400; i++) {          // ~10 minutes at most
+      await sleep(1500);
+      await load();
+      if (data && data.refreshing) seen = true;
+      if (seen && data && !data.refreshing) break;
+      if (!seen && i > 8) break;             // a manual refresh that never started
+    }
+  } finally { watching = false; }
+}
+
+function renderAll() {
+  const loaded = data.cards.some((c) => c.refreshed_at);
+  const times = data.cards.filter((c) => c.refreshed_at).map((c) => Date.parse(c.refreshed_at));
+  const latest = times.length ? Math.max(...times) : null;
+  const oldest = times.length ? Math.min(...times) : null;
+  const ago = (ms) => { const m = Math.round(ms / 60000); return m < 2 ? "" : m < 120 ? ` · ${m} min ago` : ` · ${Math.round(m / 60)} h ago`; };
+  $("#updated").textContent = data.refreshing
+    ? "Refreshing…" + (loaded ? "" : " (first load can take a minute)")
+    : (latest ? "Updated " + new Date(latest).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + ago(Date.now() - oldest)
+              : "Waiting for first refresh…");
+  $("#refresh").disabled = data.refreshing;
+
+  const prog = $("#progress"); prog.replaceChildren();
+  prog.hidden = !data.refreshing;
+  if (data.refreshing) {
+    const total = data.cards.length;
+    const finished = data.cards.filter((c) => c.state === "done" || c.state === "error").length;
+    const glyph = { done: "✓", error: "⚠", loading: "⟳", queued: "○", idle: "○" };
+    prog.append(
+      el("div", {}, `Refreshing — ${finished} of ${total} cards finished`),
+      el("progress", { max: total, value: finished }),
+      el("div", { class: "pcards" }, data.cards.map((c) => {
+        const st = c.state || "queued";
+        const note = st === "loading" ? (c.progress ? ` · ${c.progress}` : "")
+                   : st === "queued" ? " · waiting" : st === "error" ? " · failed" : "";
+        return el("span", { class: "pc " + st }, `${glyph[st] || "○"} ${c.label}${note}`);
+      })));
+  }
+
+  const banner = $("#banner"); banner.replaceChildren();
+  for (const c of data.cards.filter((c) => c.ok === false)) {
+    banner.append(el("div", { class: "banner" }, `⚠ ${c.label}: ${c.error} — showing last known data.`));
+  }
+
+  const chips = $("#chips"); chips.replaceChildren();
+  for (const c of data.cards) {
+    chips.append(el("button", {
+      class: "chip" + (selected.has(c.label) ? "" : " off"), style: `--h:${hue(c.label)}`,
+      onclick: () => { selected.has(c.label) ? selected.delete(c.label) : selected.add(c.label); renderAll(); },
+    }, c.label));
+  }
+  const hiddenDigital = [...data.checkouts, ...data.holds].filter((x) => selected.has(x.card) && isDigital(x)).length;
+  chips.append(el("button", {
+    style: "margin-left:auto", disabled: !showDigital && hiddenDigital === 0,
+    onclick: () => {
+      showDigital = !showDigital;
+      try { localStorage.setItem("showDigital", showDigital ? "1" : "0"); } catch (e) {}
+      renderAll();
+    },
+  }, showDigital ? "Hide digital items" : `Show digital items (${hiddenDigital})`));
+  renderBody();
+}
+
+function renderBody() {
+  const holds = data.holds.filter(visible);
+  const ready = holds.filter((h) => h.is_ready).sort((a, b) => (a.deadline || "9") < (b.deadline || "9") ? -1 : 1);
+  const waiting = holds.filter((h) => !h.is_ready && h.status !== "SUSPENDED")
+    .sort((a, b) => (a.deadline || "9").localeCompare(b.deadline || "9") || (a.position || 9999) - (b.position || 9999));
+  const suspended = holds.filter((h) => h.status === "SUSPENDED")
+    .sort((a, b) => (a.suspend_end || "9").localeCompare(b.suspend_end || "9") || a.title.localeCompare(b.title));
+  const checkouts = data.checkouts.filter(visible).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+  const overdue = checkouts.filter((c) => c.state === "overdue");
+  const soon = checkouts.filter((c) => c.state === "soon");
+
+  const sum = $("#summary"); sum.replaceChildren();
+  const stat = (n, label, cls) => el("div", { class: "stat " + (n ? cls : "") }, el("b", {}, n), label);
+  sum.append(
+    stat(ready.length, "ready to pick up", "good"),
+    stat(overdue.length, "overdue", "bad"),
+    stat(soon.length, `due in ≤${data.due_soon_days} days`, "warn"),
+    stat(checkouts.length, "checked out", ""),
+    stat(waiting.length, "holds waiting", ""),
+    stat(suspended.length, "suspended", ""),
+  );
+
+  const root = $("#sections"); root.replaceChildren();
+
+  // --- ready for pickup ---
+  root.append(el("h2", {}, "Ready for pickup"));
+  if (!ready.length) root.append(el("div", { class: "muted" }, "Nothing ready right now."));
+  for (const h of ready) {
+    const urgent = h.days_to_deadline != null && h.days_to_deadline <= 2;
+    root.append(el("div", { class: "item " + (urgent ? "warn" : "good") },
+      el("div", { class: "main" }, el("div", { class: "title" }, h.title),
+        el("div", { class: "meta" }, chip(h.card), `Pick up at ${h.pickup_location || "?"}`)),
+      el("div", { class: "when" }, el("b", {}, "by " + fmtDay(h.deadline)), rel(h.days_to_deadline))));
+  }
+
+  // --- checkouts ---
+  const renewables = [...overdue, ...soon].filter((c) => c.renewable);
+  const shown = onlySoon ? [...overdue, ...soon] : checkouts;
+  root.append(el("h2", {}, `Checked out (${checkouts.length})`,
+    el("button", { onclick: () => { onlySoon = !onlySoon; renderBody(); } }, onlySoon ? "Show all" : "Only due soon"),
+    el("button", { class: "primary", disabled: !renewables.length || busy.size > 0,
+                   onclick: () => renewAll(renewables) }, `Renew all due soon (${renewables.length})`)));
+  if (!shown.length) root.append(el("div", { class: "muted" }, "Nothing to show."));
+  for (const c of shown) {
+    const cls = c.state === "overdue" ? "bad" : c.state === "soon" ? "warn" : "";
+    const key = c.card + "|" + c.checkout_id;
+    root.append(el("div", { class: "item " + cls },
+      el("div", { class: "main" }, el("div", { class: "title" }, c.title),
+        el("div", { class: "meta" }, chip(c.card), (c.authors || []).slice(0, 2).join(", "),
+          c.times_renewed ? `renewed ${c.times_renewed}×` : "", c.material_type === "DIGITAL" ? "digital" : "")),
+      el("div", { class: "when" }, el("b", {}, fmtDay(c.due)), rel(c.days_left)),
+      c.renewable
+        ? el("button", { disabled: busy.has(key), onclick: () => renew(c.card, [c.checkout_id]) }, busy.has(key) ? "Renewing…" : "Renew")
+        : el("span", { class: "muted", style: "min-width:60px;text-align:center" }, "—")));
+  }
+
+  // --- waiting holds ---
+  root.append(el("h2", {}, `Holds waiting (${waiting.length})`));
+  if (!waiting.length) root.append(el("div", { class: "muted" }, "None."));
+  for (const h of waiting) {
+    const copies = h.copies_total != null && h.copies_held != null ? `${h.copies_held} holds / ${h.copies_total} copies` : "";
+    root.append(el("div", { class: "item" },
+      el("div", { class: "main" }, el("div", { class: "title" }, h.title),
+        el("div", { class: "meta" }, chip(h.card), h.status !== "NOT_YET_AVAILABLE" ? h.status : "",
+          h.position ? `#${h.position} in line` : "", copies, `pickup: ${h.pickup_location || "?"}`)),
+      el("div", { class: "when" }, h.deadline ? el("b", {}, "expires " + fmtDay(h.deadline)) : "", h.deadline ? rel(h.days_to_deadline) : "")));
+  }
+
+  // --- suspended (collapsed) ---
+  const det = el("details", {}, el("summary", {}, `Suspended holds (${suspended.length})`));
+  for (const h of suspended) {
+    det.append(el("div", { class: "item" },
+      el("div", { class: "main" }, el("div", { class: "title" }, h.title),
+        el("div", { class: "meta" }, chip(h.card), `pickup: ${h.pickup_location || "?"}`)),
+      el("div", { class: "when" }, h.suspend_end ? ["paused until ", el("b", {}, fmtDay(h.suspend_end))] : "paused")));
+  }
+  if (suspendedOpen) det.open = true;
+  det.addEventListener("toggle", () => { suspendedOpen = det.open; });
+  root.append(det);
+}
+let suspendedOpen = false;
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-bcdash": "1" }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { ok: r.ok, status: r.status, json: j };
+}
+
+async function renew(card, ids) {
+  const keys = ids.map((i) => card + "|" + i);
+  keys.forEach((k) => busy.add(k)); renderBody();
+  try {
+    const { ok, status, json } = await post("/api/renew", { card, checkout_ids: ids });
+    if (!ok) { toast(json.error || `Renew failed (HTTP ${status})`, true); return; }
+    for (const r of json.results) {
+      toast(r.renewed ? `Renewed “${r.title}” — now due ${fmtDay(r.new_due)}`
+                      : `Couldn’t renew “${r.title}” — still due ${fmtDay(r.old_due)}`, !r.renewed);
+    }
+    if (json.error) toast(json.error, true, 15000);
+  } catch (e) { toast("Network error while renewing", true); }
+  finally { keys.forEach((k) => busy.delete(k)); await load(); }
+}
+
+async function renewAll(items) {
+  const byCard = {};
+  for (const c of items) (byCard[c.card] ||= []).push(c.checkout_id);
+  const total = items.length;
+  if (!confirm(`Renew ${total} item${total === 1 ? "" : "s"} across ${Object.keys(byCard).length} card(s)?`)) return;
+  for (const [card, ids] of Object.entries(byCard)) await renew(card, ids);
+}
+
+$("#search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); if (data) renderBody(); });
+$("#refresh").addEventListener("click", async () => {
+  const { json } = await post("/api/refresh", {});
+  if (!json.started) { toast(json.reason ? `Not refreshing: ${json.reason}` : "Not refreshing", false, 4000); return; }
+  watch(true);
+});
+
+load();
+// Only poll while the tab is visible; coming back to a stale tab triggers a server-side refresh.
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

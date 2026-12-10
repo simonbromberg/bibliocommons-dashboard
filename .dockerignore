@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+config.toml
+config.*.toml
+.env
+.env.*
+data
+*.zip
+README.md
+test_parsing.py
+bc_login_probe.py
