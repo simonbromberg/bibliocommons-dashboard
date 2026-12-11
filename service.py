@@ -5,11 +5,13 @@ import dataclasses
 import threading
 import time
 from datetime import date, datetime
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from client import BiblioCommonsClient
 
 MIN_MANUAL_GAP = 30  # seconds between manual refreshes
+DEFAULT_RECORD_URL = "https://{library}.bibliocommons.com/v2/record/{id}"
 
 
 def _plain(obj):
@@ -29,7 +31,9 @@ def _iso(d):
 
 class Service:
     def __init__(self, cards, due_soon_days=3, refresh_minutes=720, stale_minutes=180,
-                 timezone="America/Toronto", client_factory=None, pause_between_cards=1.0):
+                 timezone="America/Toronto", client_factory=None, pause_between_cards=1.0,
+                 record_url_template=DEFAULT_RECORD_URL):
+        self.record_url_template = record_url_template
         self.tz = ZoneInfo(timezone)
         self.soon = int(due_soon_days)
         self.interval = max(5, int(refresh_minutes)) * 60   # background backstop
@@ -190,6 +194,16 @@ class Service:
             return {"ok": all(r["renewed"] for r in results), "error": error,
                     "results": results, "response": raw}
 
+    def _record_url(self, library, metadata_id):
+        """Catalog page for an item, from the configurable template ({library} and {id})."""
+        if not metadata_id:
+            return None
+        try:
+            url = self.record_url_template.format(library=library, id=quote(metadata_id, safe=""))
+        except (KeyError, IndexError, ValueError):
+            return None
+        return url if url.startswith(("https://", "http://")) else None
+
     # ---------- snapshot for the UI ----------
     def snapshot(self):
         today = self._now().date()
@@ -206,6 +220,7 @@ class Service:
             d["state"] = ("unknown" if left is None else "overdue" if left < 0
                           else "soon" if left <= self.soon else "ok")
             d["renewable"] = c.renewable
+            d["url"] = self._record_url(self.cards[c.card]["library"], c.metadata_id)
             out_checkouts.append(d)
         out_holds = []
         for h in holds:
@@ -214,6 +229,7 @@ class Service:
             d["is_ready"] = h.is_ready
             d["deadline"] = _iso(dl)
             d["days_to_deadline"] = (dl - today).days if dl else None
+            d["url"] = self._record_url(self.cards[h.card]["library"], h.metadata_id)
             out_holds.append(d)
         return {
             "generated_at": self._now().isoformat(timespec="seconds"),

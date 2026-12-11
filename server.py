@@ -15,7 +15,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from config import load_config
-from service import Service
+from service import DEFAULT_RECORD_URL, Service
 
 HERE = pathlib.Path(__file__).parent
 STATIC = {
@@ -99,6 +99,7 @@ def main():
                   due_soon_days=cfg.get("due_soon_days", 3),
                   refresh_minutes=cfg.get("refresh_minutes", 720),
                   stale_minutes=cfg.get("stale_minutes", 180),
+                  record_url_template=cfg.get("record_url_template", DEFAULT_RECORD_URL),
                   timezone=cfg.get("timezone", "America/Toronto"))
     svc.start()
     httpd = ThreadingHTTPServer((args.host, args.port), make_handler(svc))

@@ -50,6 +50,8 @@ Needs HTTPS enabled for your tailnet in the Tailscale admin console. The page is
 - When you open the page and the data is older than `stale_minutes` (default 180).
 - "Refresh now" at any time (minimum 30 s between manual refreshes).
 
+Each title links to its catalog page via `record_url_template` (see `config.example.toml`).
+
 A card that fails to log in is retried at most once per stale window, not on every page load.
 
 ## Tests (no network needed)

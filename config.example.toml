@@ -9,6 +9,10 @@ stale_minutes = 180
 # Background refresh even if nobody opens the page (a backstop), in minutes:
 refresh_minutes = 720
 
+# Where each title links to. {library} is the card's library, {id} the catalog record id.
+# If the links 404, open a book on the library's website and adjust this to match its address.
+# record_url_template = "https://{library}.bibliocommons.com/v2/record/{id}"
+
 [[cards]]
 label = "Vaughan - me"            # any name you like; shown on the dashboard
 library = "vaughanpl"             # the part before .bibliocommons.com

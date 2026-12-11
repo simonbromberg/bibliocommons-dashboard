@@ -74,6 +74,8 @@ def print_vocabulary(holds, checkouts):
     print("checkout extra keys:", sorted({k for c in checkouts for k in c.extra_keys}))
     print("checkout material types:", dict(Counter(c.material_type for c in checkouts)))
     print("checkout renewable:", dict(Counter(c.renewable for c in checkouts)))
+    import re
+    print("record id shapes:", dict(Counter(re.sub(r"\d", "d", x.metadata_id) for x in [*holds, *checkouts])))
     print("checkout times renewed:", dict(sorted(Counter(c.times_renewed for c in checkouts).items())))
 
 

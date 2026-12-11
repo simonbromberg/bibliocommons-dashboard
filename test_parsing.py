@@ -50,12 +50,14 @@ def test_checkouts():
     assert dune.days_left(date(2026, 12, 8)) == 2 and emma.days_left(date(2026, 12, 8)) == -7
     assert emma.branch == "Maple" and dune.branch is None
     assert dune.extra_keys == ["surprise"]
+    assert dune.metadata_id == "B1" and emma.metadata_id == "B2"
     assert (page, pages) == (1, 2)
 
 
 def test_holds():
     recs, page, pages = parse_holds(HOLDS, "Card A", "vaughanpl")
     h1, h2 = recs
+    assert h1.metadata_id == "B1"
     assert h1.material_type == "DIGITAL" and h2.material_type == ""
     assert h1.position == 4 and h1.pickup_location == "Pierre Berton"
     assert h1.expiry == date(2027, 1, 5) and (h1.copies_total, h1.copies_held) == (5, 9)

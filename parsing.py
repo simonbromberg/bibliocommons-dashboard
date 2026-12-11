@@ -52,6 +52,7 @@ class Checkout:
     branch: Optional[str]
     fines: int
     extra_keys: list = field(default_factory=list)
+    metadata_id: str = ""
 
     @property
     def renewable(self) -> bool:
@@ -82,6 +83,7 @@ class Hold:
     copies_held: Optional[int]
     extra: dict = field(default_factory=dict)
     material_type: str = ""
+    metadata_id: str = ""
 
     @property
     def is_ready(self) -> bool:
@@ -123,6 +125,7 @@ def parse_checkouts(payload: dict, card: str, library: str):
             branch=_name(rec.get("branch")),
             fines=int(rec.get("fines") or 0),
             extra_keys=sorted(set(rec) - KNOWN_CHECKOUT_KEYS),
+            metadata_id=str(rec.get("metadataId") or bib.get("id") or ""),
         ))
     page, pages = _paging(block)
     return out, page, pages
@@ -155,6 +158,7 @@ def parse_holds(payload: dict, card: str, library: str):
             copies_held=avail.get("heldCopies"),
             extra={k: v for k, v in rec.items() if k not in KNOWN_HOLD_KEYS},
             material_type=rec.get("materialType") or "",
+            metadata_id=str(rec.get("metadataId") or bib.get("id") or ""),
         ))
     page, pages = _paging(block)
     return out, page, pages
