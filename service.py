@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import threading
 import time
 from datetime import date, datetime
@@ -186,10 +187,14 @@ class Service:
             for i in ids:
                 a = after.get(i)
                 new_due = a.due if a else None
+                renewed = bool(new_due and before[i] and new_due > before[i])
+                detail = None
+                if not renewed and raw is not None:  # whatever the library said, so we can learn its wording
+                    detail = json.dumps(raw, default=str)[:300]
                 results.append({
                     "id": i, "title": known[i].title,
                     "old_due": _iso(before[i]), "new_due": _iso(new_due),
-                    "renewed": bool(new_due and before[i] and new_due > before[i]),
+                    "renewed": renewed, "holds_waiting": known[i].holds_waiting, "detail": detail,
                 })
             return {"ok": all(r["renewed"] for r in results), "error": error,
                     "results": results, "response": raw}

@@ -62,7 +62,8 @@ def print_checkouts(checkouts, today, soon):
             flag = "OVERDUE" if left < 0 else ("DUE SOON" if left <= soon else "")
             when = f"{d(c.due)} ({left:+d}d)"
         renew = "can renew" if c.renewable else "no renew"
-        print(f"  {flag:<9}{when:<20}[{c.card}] {c.title[:50]}  renewed {c.times_renewed}x, {renew}")
+        wait = f"  WAITING: {c.holds_waiting}" if c.holds_waiting else ""
+        print(f"  {flag:<9}{when:<20}[{c.card}] {c.title[:50]}  renewed {c.times_renewed}x, {renew}{wait}")
 
 
 def print_vocabulary(holds, checkouts):
@@ -75,6 +76,13 @@ def print_vocabulary(holds, checkouts):
     print("checkout material types:", dict(Counter(c.material_type for c in checkouts)))
     print("checkout renewable:", dict(Counter(c.renewable for c in checkouts)))
     import re
+    with_holds = sum(1 for x in checkouts if x.holds_waiting)
+    print(f"checkouts with holds waiting: {with_holds} of {len(checkouts)}")
+    # Sanity check on what the 'heldCopies' number means: if it is the queue length for the title,
+    # every waiting hold's position must be <= it.
+    pairs = [(h.position, h.copies_held) for h in holds if h.position and h.copies_held is not None]
+    ok = sum(1 for p, n in pairs if p <= n)
+    print(f"hold position <= title hold count: {ok} of {len(pairs)}")
     print("record id shapes:", dict(Counter(re.sub(r"\d", "d", x.metadata_id) for x in [*holds, *checkouts])))
     print("checkout times renewed:", dict(sorted(Counter(c.times_renewed for c in checkouts).items())))
 

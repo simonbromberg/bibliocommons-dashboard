@@ -6,7 +6,8 @@ from parsing import parse_checkouts, parse_holds
 CHECKOUTS = {
     "entities": {
         "bibs": {
-            "B1": {"briefInfo": {"title": "Dune", "authors": ["Frank Herbert"]}},
+            "B1": {"briefInfo": {"title": "Dune", "authors": ["Frank Herbert"]},
+                   "availability": {"heldCopies": 3, "totalCopies": 5, "availableCopies": 0}},
             "B2": {"briefInfo": {"title": "Emma", "authors": ["Jane Austen"]}},
         },
         "checkouts": {
@@ -51,6 +52,8 @@ def test_checkouts():
     assert emma.branch == "Maple" and dune.branch is None
     assert dune.extra_keys == ["surprise"]
     assert dune.metadata_id == "B1" and emma.metadata_id == "B2"
+    assert (dune.holds_waiting, dune.copies_total, dune.copies_available) == (3, 5, 0)
+    assert (emma.holds_waiting, emma.copies_total) == (None, None)  # no availability data -> unknown, not 0
     assert (page, pages) == (1, 2)
 
 

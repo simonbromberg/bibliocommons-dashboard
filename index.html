@@ -67,6 +67,8 @@
   .pc.loading { background: var(--warn); border-color: var(--warn-b); }
   .pc.error { background: var(--bad); border-color: var(--bad-b); }
   .pc.queued, .pc.idle { color: var(--muted); }
+  .badge { padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+  .badge.wait { background: var(--warn); border: 1px solid var(--warn-b); color: var(--fg); }
   .banner { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--warn); border: 1px solid var(--warn-b); font-size: 13px; }
   details > summary { cursor: pointer; font-weight: 600; margin: 24px 0 8px; }
   #toasts { position: fixed; left: 0; right: 0; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
@@ -133,6 +135,15 @@ const titleEl = (x) => el("div", { class: "title" },
   x.url && /^https?:\/\//.test(x.url)
     ? el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, x.title)
     : x.title);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// "Someone is waiting for this" badge, from the library's title-level hold count.
+const waitBadge = (c) => c.holds_waiting > 0
+  ? el("span", { class: "badge wait",
+      title: `${plural(c.holds_waiting, "hold", "holds")} on this title` +
+             (c.copies_total != null ? ` (${plural(c.copies_total, "copy", "copies")} in total)` : "") +
+             ". The library usually won’t renew an item that others are waiting for." },
+      `⏳ ${c.holds_waiting} waiting`)
+  : null;
 const chip = (label) => el("span", { class: "chip", style: `--h:${hue(label)}` }, label);
 
 function toast(msg, err = false, ms = 9000) {
@@ -237,6 +248,7 @@ function renderBody() {
   const checkouts = data.checkouts.filter(visible).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   const overdue = checkouts.filter((c) => c.state === "overdue");
   const soon = checkouts.filter((c) => c.state === "soon");
+  const wanted = checkouts.filter((c) => c.holds_waiting > 0);
 
   const sum = $("#summary"); sum.replaceChildren();
   const stat = (n, label, cls) => el("div", { class: "stat " + (n ? cls : "") }, el("b", {}, n), label);
@@ -244,6 +256,7 @@ function renderBody() {
     stat(ready.length, "ready to pick up", "good"),
     stat(overdue.length, "overdue", "bad"),
     stat(soon.length, `due in ≤${data.due_soon_days} days`, "warn"),
+    stat(wanted.length, "wanted by others", "warn"),
     stat(checkouts.length, "checked out", ""),
     stat(waiting.length, "holds waiting", ""),
     stat(suspended.length, "suspended", ""),
@@ -263,12 +276,15 @@ function renderBody() {
   }
 
   // --- checkouts ---
-  const renewables = [...overdue, ...soon].filter((c) => c.renewable);
+  const dueNow = [...overdue, ...soon].filter((c) => c.renewable);
+  const blocked = dueNow.filter((c) => c.holds_waiting > 0);       // the library usually refuses these
+  const renewables = dueNow.filter((c) => !(c.holds_waiting > 0));
   const shown = onlySoon ? [...overdue, ...soon] : checkouts;
   root.append(el("h2", {}, `Checked out (${checkouts.length})`,
     el("button", { onclick: () => { onlySoon = !onlySoon; renderBody(); } }, onlySoon ? "Show all" : "Only due soon"),
     el("button", { class: "primary", disabled: !renewables.length || busy.size > 0,
-                   onclick: () => renewAll(renewables) }, `Renew all due soon (${renewables.length})`)));
+                   onclick: () => renewAll(renewables, blocked.length) },
+      `Renew all due soon (${renewables.length}${blocked.length ? `, skipping ${blocked.length} with holds` : ""})`)));
   if (!shown.length) root.append(el("div", { class: "muted" }, "Nothing to show."));
   for (const c of shown) {
     const cls = c.state === "overdue" ? "bad" : c.state === "soon" ? "warn" : "";
@@ -276,7 +292,7 @@ function renderBody() {
     root.append(el("div", { class: "item " + cls },
       el("div", { class: "main" }, titleEl(c),
         el("div", { class: "meta" }, chip(c.card), (c.authors || []).slice(0, 2).join(", "),
-          c.times_renewed ? `renewed ${c.times_renewed}×` : "", c.material_type === "DIGITAL" ? "digital" : "")),
+          c.times_renewed ? `renewed ${c.times_renewed}×` : "", c.material_type === "DIGITAL" ? "digital" : "", waitBadge(c))),
       el("div", { class: "when" }, el("b", {}, fmtDay(c.due)), rel(c.days_left)),
       c.renewable
         ? el("button", { disabled: busy.has(key), onclick: () => renew(c.card, [c.checkout_id]) }, busy.has(key) ? "Renewing…" : "Renew")
@@ -322,19 +338,23 @@ async function renew(card, ids) {
     const { ok, status, json } = await post("/api/renew", { card, checkout_ids: ids });
     if (!ok) { toast(json.error || `Renew failed (HTTP ${status})`, true); return; }
     for (const r of json.results) {
+      const why = !r.renewed && r.holds_waiting > 0
+        ? ` — ${plural(r.holds_waiting, "hold", "holds")} on it, which usually blocks renewal` : "";
+      const said = !r.renewed && r.detail ? ` (library said: ${r.detail})` : "";
       toast(r.renewed ? `Renewed “${r.title}” — now due ${fmtDay(r.new_due)}`
-                      : `Couldn’t renew “${r.title}” — still due ${fmtDay(r.old_due)}`, !r.renewed);
+                      : `Couldn’t renew “${r.title}” — still due ${fmtDay(r.old_due)}${why}${said}`, !r.renewed, r.renewed ? 9000 : 15000);
     }
     if (json.error) toast(json.error, true, 15000);
   } catch (e) { toast("Network error while renewing", true); }
   finally { keys.forEach((k) => busy.delete(k)); await load(); }
 }
 
-async function renewAll(items) {
+async function renewAll(items, skipped = 0) {
   const byCard = {};
   for (const c of items) (byCard[c.card] ||= []).push(c.checkout_id);
   const total = items.length;
-  if (!confirm(`Renew ${total} item${total === 1 ? "" : "s"} across ${Object.keys(byCard).length} card(s)?`)) return;
+  const note = skipped ? `\n\n(Skipping ${skipped} that others are waiting for.)` : "";
+  if (!confirm(`Renew ${total} item${total === 1 ? "" : "s"} across ${Object.keys(byCard).length} card(s)?${note}`)) return;
   for (const [card, ids] of Object.entries(byCard)) await renew(card, ids);
 }
 

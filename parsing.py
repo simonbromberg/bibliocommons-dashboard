@@ -53,6 +53,10 @@ class Checkout:
     fines: int
     extra_keys: list = field(default_factory=list)
     metadata_id: str = ""
+    # Title-level numbers from the library's availability data (not per physical item).
+    holds_waiting: Optional[int] = None   # the "heldCopies" figure: holds placed on this title
+    copies_total: Optional[int] = None
+    copies_available: Optional[int] = None
 
     @property
     def renewable(self) -> bool:
@@ -112,6 +116,7 @@ def parse_checkouts(payload: dict, card: str, library: str):
     for key, rec in pairs:
         bib = bibs.get(rec.get("metadataId")) or {}
         info = bib.get("briefInfo") or {}
+        avail = bib.get("availability") or {}
         out.append(Checkout(
             card=card,
             library=library,
@@ -126,6 +131,9 @@ def parse_checkouts(payload: dict, card: str, library: str):
             fines=int(rec.get("fines") or 0),
             extra_keys=sorted(set(rec) - KNOWN_CHECKOUT_KEYS),
             metadata_id=str(rec.get("metadataId") or bib.get("id") or ""),
+            holds_waiting=avail.get("heldCopies"),
+            copies_total=avail.get("totalCopies"),
+            copies_available=avail.get("availableCopies"),
         ))
     page, pages = _paging(block)
     return out, page, pages
