@@ -54,7 +54,7 @@ class Service:
             self._attempted[label] = None
             self.status[label] = {"label": label, "library": c["library"],
                                   "ok": None, "error": None, "refreshed_at": None,
-                                  "state": "idle", "progress": None}
+                                  "state": "idle", "progress": None, "warnings": []}
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -86,6 +86,7 @@ class Service:
             client.on_progress = lambda kind, page, pages: self._set_state(
                 label, "loading", f"{kind} page {page} of {pages}")
             self._set_state(label, "loading", "connecting")
+            client.warnings = []
             try:
                 checkouts = client.checkouts(label)
                 holds = client.holds(label)
@@ -95,6 +96,7 @@ class Service:
                 return False
             with self._lock:
                 self.checkouts[label], self.holds[label] = checkouts, holds
+                self.status[label]["warnings"] = list(getattr(client, "warnings", []))
             self._set_status(label, True, None)
             self._set_state(label, "done")
             return True

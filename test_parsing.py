@@ -14,7 +14,7 @@ CHECKOUTS = {
             "-111": {"checkoutId": "-111", "metadataId": "B1", "bibTitle": "Dune",
                      "dueDate": "2026-12-10", "timesRenewed": 1, "actions": ["renew"],
                      "materialType": "PHYSICAL", "branch": None, "fines": 0,
-                     "status": "OUT", "surprise": 1},
+                     "status": "COMING_DUE", "surprise": 1},
             "-222": {"checkoutId": "-222", "metadataId": "B2", "bibTitle": "Emma",
                      "dueDate": "2026-12-01", "timesRenewed": 0, "actions": [],
                      "materialType": "PHYSICAL", "branch": {"name": "Maple"}, "fines": 0},
@@ -51,6 +51,7 @@ def test_checkouts():
     assert dune.days_left(date(2026, 12, 8)) == 2 and emma.days_left(date(2026, 12, 8)) == -7
     assert emma.branch == "Maple" and dune.branch is None
     assert dune.extra_keys == ["surprise"]
+    assert dune.status == "COMING_DUE" and emma.status == ""
     assert dune.metadata_id == "B1" and emma.metadata_id == "B2"
     assert (dune.holds_waiting, dune.copies_total, dune.copies_available) == (3, 5, 0)
     assert (emma.holds_waiting, emma.copies_total) == (None, None)  # no availability data -> unknown, not 0

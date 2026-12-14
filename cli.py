@@ -63,6 +63,7 @@ def print_checkouts(checkouts, today, soon):
             when = f"{d(c.due)} ({left:+d}d)"
         renew = "can renew" if c.renewable else "no renew"
         wait = f"  WAITING: {c.holds_waiting}" if c.holds_waiting else ""
+        wait += f"  [{c.status}]" if c.status and c.status != "OUT" else ""
         print(f"  {flag:<9}{when:<20}[{c.card}] {c.title[:50]}  renewed {c.times_renewed}x, {renew}{wait}")
 
 
@@ -72,6 +73,7 @@ def print_vocabulary(holds, checkouts):
     print("hold actions:", sorted({a for h in holds for a in h.actions}))
     print("hold extra keys:", sorted({k for h in holds for k in h.extra}))
     print("checkout actions:", sorted({a for c in checkouts for a in c.actions}))
+    print("checkout statuses:", dict(Counter(c.status for c in checkouts)))
     print("checkout extra keys:", sorted({k for c in checkouts for k in c.extra_keys}))
     print("checkout material types:", dict(Counter(c.material_type for c in checkouts)))
     print("checkout renewable:", dict(Counter(c.renewable for c in checkouts)))
@@ -87,15 +89,64 @@ def print_vocabulary(holds, checkouts):
     print("checkout times renewed:", dict(sorted(Counter(c.times_renewed for c in checkouts).items())))
 
 
+def find_mode(cards, text, only=None):
+    """Compare what the library returns raw against what we parse, looking for one title."""
+    needle = text.lower()
+    for card in cards:
+        if only and card["label"] != only:
+            continue
+        print(f"\n=== {card['label']} ({card['library']}) ===")
+        try:
+            cl = BiblioCommonsClient(card["library"], card["name"], card["pin"], account_id=card.get("account_id"))
+            cl.login()
+            for status in ("OUT", ""):
+                ids_seen, item_ids, ent_ids, expected, hits = [], [], [], None, []
+                for page in range(1, 30):
+                    data = cl._gw("GET", "checkouts", params={
+                        "accountId": cl.account_id, "size": 25, "page": page, "locale": "en-CA",
+                        "status": status, "sort": "status", "materialType": ""})
+                    block = data["borrowing"]["checkouts"]
+                    recs = data["entities"]["checkouts"]
+                    expected = expected or block["pagination"].get("count")
+                    items = list(block.get("items") or [])
+                    item_ids += items; ent_ids += list(recs)
+                    for pos, key in enumerate(items):
+                        rec = recs.get(key) or {}
+                        ids_seen.append(key)
+                        if needle in str(rec.get("bibTitle", "")).lower():
+                            hits.append((page, pos, key in recs, rec))
+                    if page >= block["pagination"].get("pages", 1):
+                        break
+                label = f"status={status or '(all)'}"
+                print(f"{label}: library says {expected} | items listed {len(item_ids)} "
+                      f"({len(set(item_ids))} unique) | records {len(ent_ids)} ({len(set(ent_ids))} unique)")
+                print(f"   listed but no record: {len(set(item_ids) - set(ent_ids))} | "
+                      f"record but not listed: {len(set(ent_ids) - set(item_ids))}")
+                for page, pos, has_rec, rec in hits:
+                    print(f"   MATCH page {page} #{pos}: {rec.get('bibTitle')!r} status={rec.get('status')} "
+                          f"material={rec.get('materialType')} due={rec.get('dueDate')} record_present={has_rec}")
+                if not hits:
+                    print(f"   no title containing {text!r} in this response")
+            # and what our normal path returns for this card
+            mine = [x for x in cl.checkouts(card["label"]) if needle in x.title.lower()]
+            print(f"our normal fetch: {len(mine)} match(es)" + "".join(
+                f" | {x.title!r} {x.material_type} due {x.due}" for x in mine), "| warnings:", cl.warnings or "none")
+        except Exception as e:
+            print("ERROR", e)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.toml")
     ap.add_argument("--card", help="only this card label")
     ap.add_argument("--all", action="store_true", help="list suspended holds too")
     ap.add_argument("--vocab-only", action="store_true")
+    ap.add_argument("--find", metavar="TITLE", help="diagnose a missing checkout by title (checks every card)")
     args = ap.parse_args()
 
     cfg, cards = load_config(args.config)
+    if args.find:
+        return find_mode(cards, args.find, args.card)
     soon = int(cfg.get("due_soon_days", 3))
     today = datetime.now(ZoneInfo(cfg.get("timezone", "America/Toronto"))).date()
 

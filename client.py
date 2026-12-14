@@ -59,6 +59,7 @@ class BiblioCommonsClient:
         self._session_id = None
         self._access_token = None
         self.on_progress = None  # optional callback(kind, page, pages) after each page
+        self.warnings = []       # integrity problems noticed during the last fetch
 
     # ---------- auth ----------
     def _cookie(self, cname):
@@ -145,30 +146,58 @@ class BiblioCommonsClient:
             )
         return resp.json()
 
-    def _paged(self, path, extra, parse):
-        self._ensure_login()  # accountId is needed to build the request, so log in first
-        out = []
+    def _fetch_all_pages(self, path, extra, parse):
+        """One pass over every page. Returns (records, count the library says it has)."""
+        out, expected = [], None
         for page in range(1, MAX_PAGES + 1):
             params = {"accountId": self.account_id, "size": PAGE_SIZE, "page": page,
                       "locale": "en-CA", **extra}
-            records, _cur, pages = parse(self._gw("GET", path, params=params))
+            data = self._gw("GET", path, params=params)
+            records, _cur, pages = parse(data)
             out.extend(records)
+            if expected is None:
+                pg = ((data.get("borrowing") or {}).get(path) or {}).get("pagination") or {}
+                expected = pg.get("count")
             if self.on_progress:
                 self.on_progress(path, page, pages)
             if page >= pages:
                 break
             time.sleep(self.pause)
-        return out
+        return out, expected
+
+    def _paged(self, path, extra, parse, id_of):
+        """Fetch everything, and check we got as many items as the library says exist.
+
+        Offset paging can skip an item if the list shifts between page requests, so when the
+        counts disagree we fetch again and merge (by id). If it still disagrees, record a
+        warning instead of silently showing an incomplete list.
+        """
+        self._ensure_login()  # accountId is needed to build the request, so log in first
+        merged, expected = {}, None
+        for _attempt in (1, 2):
+            got, expected = self._fetch_all_pages(path, extra, parse)
+            for rec in got:
+                merged.setdefault(id_of(rec), rec)
+            if expected is None or len(merged) >= int(expected):
+                break
+        if expected is not None and len(merged) < int(expected):
+            self.warnings.append(
+                f"{path}: the library reports {expected} but only {len(merged)} were received")
+        return list(merged.values())
 
     def checkouts(self, card):
         return self._paged(
             "checkouts",
-            {"status": "OUT", "sort": "status", "materialType": ""},
+            # status "" = every status. Filtering to OUT hid COMING_DUE (and possibly overdue) items,
+            # which are exactly the ones this dashboard exists to show.
+            {"status": "", "sort": "status", "materialType": ""},
             lambda d: parse_checkouts(d, card, self.library),
+            lambda r: r.checkout_id,
         )
 
     def holds(self, card):
-        return self._paged("holds", {}, lambda d: parse_holds(d, card, self.library))
+        return self._paged("holds", {}, lambda d: parse_holds(d, card, self.library),
+                           lambda r: r.hold_id)
 
     def renew(self, checkout_ids):
         """Renew one or more checkouts. Returns the raw response; re-fetch checkouts after."""

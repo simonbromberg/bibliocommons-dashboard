@@ -219,6 +219,10 @@ function renderAll() {
     banner.append(el("div", { class: "banner" }, `⚠ ${c.label}: ${c.error} — showing last known data.`));
   }
 
+  for (const c of data.cards) {
+    for (const w of c.warnings || []) banner.append(el("div", { class: "banner" }, `⚠ ${c.label}: ${w}`));
+  }
+
   const chips = $("#chips"); chips.replaceChildren();
   for (const c of data.cards) {
     chips.append(el("button", {

@@ -57,6 +57,7 @@ class Checkout:
     holds_waiting: Optional[int] = None   # the "heldCopies" figure: holds placed on this title
     copies_total: Optional[int] = None
     copies_available: Optional[int] = None
+    status: str = ""   # the library's own label, e.g. OUT, COMING_DUE (others may exist)
 
     @property
     def renewable(self) -> bool:
@@ -134,6 +135,7 @@ def parse_checkouts(payload: dict, card: str, library: str):
             holds_waiting=avail.get("heldCopies"),
             copies_total=avail.get("totalCopies"),
             copies_available=avail.get("availableCopies"),
+            status=str(rec.get("status") or ""),
         ))
     page, pages = _paging(block)
     return out, page, pages
