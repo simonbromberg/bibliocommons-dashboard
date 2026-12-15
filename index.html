@@ -67,6 +67,7 @@
   .pc.loading { background: var(--warn); border-color: var(--warn-b); }
   .pc.error { background: var(--bad); border-color: var(--bad-b); }
   .pc.queued, .pc.idle { color: var(--muted); }
+  button.mini { padding: 3px 10px; font-size: 13px; }
   .badge { padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
   .badge.wait { background: var(--warn); border: 1px solid var(--warn-b); color: var(--fg); }
   .banner { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--warn); border: 1px solid var(--warn-b); font-size: 13px; }
@@ -224,6 +225,11 @@ function renderAll() {
   }
 
   const chips = $("#chips"); chips.replaceChildren();
+  chips.append(
+    el("button", { class: "mini", disabled: selected.size === data.cards.length,
+                   onclick: () => { data.cards.forEach((c) => selected.add(c.label)); renderAll(); } }, "All"),
+    el("button", { class: "mini", disabled: selected.size === 0,
+                   onclick: () => { selected.clear(); renderAll(); } }, "None"));
   for (const c of data.cards) {
     chips.append(el("button", {
       class: "chip" + (selected.has(c.label) ? "" : " off"), style: `--h:${hue(c.label)}`,
@@ -267,6 +273,10 @@ function renderBody() {
   );
 
   const root = $("#sections"); root.replaceChildren();
+  if (selected.size === 0) {
+    root.append(el("div", { class: "muted", style: "margin-top:24px" }, "No cards selected. Pick one above, or press All."));
+    return;
+  }
 
   // --- ready for pickup ---
   root.append(el("h2", {}, "Ready for pickup"));
