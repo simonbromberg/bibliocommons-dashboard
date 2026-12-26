@@ -12,7 +12,7 @@ import html
 import re
 import time
 
-import httpx
+from http_transport import HTTPClient
 
 from parsing import parse_checkouts, parse_holds
 
@@ -53,8 +53,8 @@ class BiblioCommonsClient:
         self.account_id = int(account_id) if account_id else None
         self.account_id_derived = False
         self.pause = pause
-        self.http = http or httpx.Client(
-            headers={"user-agent": USER_AGENT}, follow_redirects=True, timeout=30
+        self.http = http or HTTPClient(
+            headers={"user-agent": USER_AGENT}, timeout=30
         )
         self._session_id = None
         self._access_token = None
